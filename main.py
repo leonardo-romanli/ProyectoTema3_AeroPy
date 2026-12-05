@@ -83,10 +83,10 @@ def crear_interfaz_grafica():
     ax_radio = fig.add_axes([0.03, 0.4, 0.2, 0.4])  # panel izquierdo
     ax_slider = fig.add_axes([0.35, 0.08, 0.6, 0.04])
     def dibujo4(Mc=1.2):
-        t, M, tc = apartado_4_regimen_transonico(Mc)
-        ax.clear()
-        ax.plot(t, M, label="M(t)")
-        ax.axhline(Mc, color="r", ls="--", label=f"M = {Mc:.2f}")
+        t, M, tc = apartado_4_regimen_transonico(Mc) #Usa datos de la funcion del apartaodo 4
+        ax.clear() #Borra lo que hubiese para que no se sobrepongan curvas
+        ax.plot(t, M, label="M(t)") #Dibuja la curva del Mach frente al tiempo
+        ax.axhline(Mc, color="r", ls="--", label=f"M = {Mc:.2f}") #Define la linea roja horizontal 
         if tc is not None:
             ax.axvline(tc, color="g", ls=":", label=f"t_c = {tc:.2f} s")
         ax.set_xlabel("t [s]")
