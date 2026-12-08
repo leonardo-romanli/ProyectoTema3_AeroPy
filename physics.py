@@ -23,3 +23,11 @@ def apartado_4_regimen_transonico(mach_crítico, imprimir=True):
             print(f"El cohete nunca alcanza Mach {mach_crítico:.2f} "
                   f"(su máximo es {M.max():.2f}).")
     return t_vuelo, M, t_c
+
+def apartado_6_altitud_apogeo(imprimir=True):
+    h_total = mt.integrar_trapecio(t_vuelo, v_vuelo)
+    if imprimir:
+        print(f"La altitud total alcanzada en el apogeo (t = {t_vuelo[-1]:.0f} s) es de "
+              f"{h_total:.2f} m ({h_total / 1000:.2f} km), cota coherente con un "
+              f"cohete sonda suborbital alcanzando la estratosfera baja.")
+    return t_vuelo, v_vuelo, h_total
