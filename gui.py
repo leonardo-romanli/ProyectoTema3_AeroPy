@@ -39,6 +39,18 @@ def crear_interfaz_grafica():
         ax.set_title("Apartado 4: régimen transónico")
         ax.legend(loc="lower right")
 
+    def dibujo6(imprimir=False):
+        t, v, h_total = ph.apartado_6_altitud_apogeo(imprimir)
+        ax.plot(t, v, color="navy", label="v(t) [m/s]")
+        ax.fill_between(t, v, color="skyblue", alpha=0.45, label="Área = h_total")
+        ax.text(0.02, 0.95, f"h_total = {h_total:.2f} m ({h_total/1000:.2f} km)",
+                transform=ax.transAxes, va="top")
+        ax.set_xlabel("t [s]")
+        ax.set_ylabel("Velocidad [m/s]")
+        ax.set_title("Apartado 6: altitud de apogeo (regla del trapecio)")
+        ax.grid(True, alpha=0.4)
+        ax.legend(loc="upper right")
+
     def dibujo_pendiente(n):
         ax.text(0.5, 0.5, f"Apartado {n}: pendiente",
                 ha="center", va="center", transform=ax.transAxes)
@@ -46,6 +58,7 @@ def crear_interfaz_grafica():
     # ---------- Registro: aquí se añaden los apartados ----------
     apartados = {
         4: dibujo4,
+        6: dibujo6,
         # 1: dibujo1,
         # 2: dibujo2,
     }
