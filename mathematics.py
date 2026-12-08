@@ -11,3 +11,11 @@ def raiz_cambio_signo(x, f):
 #Aproximando la curva a esa recta en el punto 0, su ecuacion es f(x) = f_i + m(x - x_i), al cual es precisa en el instante en el que la curva llega a 0.
 #S imponemos que f(x)=0, podemos calcular t_c con precision, y eso es lo que aparece en la linea de codigo.
 
+def integrar_trapecio(x, y):
+    # Calcula la integral definida mediante la regla del trapecio compuesta vectorizada.
+    # Restamos cada elemento al siguiente para obtener los intervalos dx_i = x_{i+1} - x_i
+    dx = x[1:] - x[:-1]
+    # Calculamos la altura media de cada trapecio: (y_i + y_{i+1}) / 2
+    y_media = 0.5 * (y[:-1] + y[1:])
+    # Sumamos el área de todos los trapecios sin usar bucles
+    return float(np.sum(y_media * dx))
