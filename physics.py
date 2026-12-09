@@ -18,6 +18,9 @@ matriz_estatica = np.array([
 vector_cargas = np.array([25000.0, 1500.0, -800.0])  # [N, Nm, Nm]
 apoyos = np.array(["Apoyo 1", "Apoyo 2", "Apoyo 3"])
 
+V_sensor = np.array([0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0])  # [V]
+F_real = np.array([2.4, 5.1, 7.6, 9.9, 12.6, 15.0, 17.4, 20.1, 22.5, 25.1])  # [kN]
+
 
 def apartado_1_balance_masas(imprimir=True):
     # LU es un método directo idóneo para un sistema 3x3 sin dominancia diagonal garantizada
@@ -33,18 +36,36 @@ def apartado_1_balance_masas(imprimir=True):
     return apoyos, reacciones
 
 
-def apartado_4_regimen_transonico(mach_crítico, imprimir=True):
-    h= 300*t_vuelo
-    T = np.interp(h, h_atm, T_atm) #Interpolar, h_atm y T_atm se interpolan y dan 1200 valores de T para cada uno de los 1200 valores de h
-    a=np.sqrt(T*GAMMA*R_AIRE)
-    M= v_vuelo/a
-    t_c = mt.raiz_cambio_signo(t_vuelo, M - mach_crítico)
+def apartado_2_calibracion_motor(V_test=4.0, imprimir=True):
+    m, c, r2, mse = mt.ajuste_lineal(V_sensor, F_real)
+    F_test = float(mt.predecir_empuje(m, c, V_test))
+    if imprimir:
+        fondo_escala = float(mt.predecir_empuje(m, c, 5.0))
+        offset_rel = abs(c) / fondo_escala * 100.0
+        print(
+            f"Calibración: m = {m:.4f} kN/V, c = {c:.4f} kN | "
+            f"R² = {r2:.6f}, MSE = {mse:.4f} kN²."
+        )
+        print(
+            f"Empuje estimado a V* = {V_test:.2f} V -> F* = {F_test:.2f} kN "
+            f"(offset relativo: {offset_rel:.2f}% del fondo de escala, "
+            f"coherente con célula de carga de ~{fondo_escala:.0f} kN)."
+        )
+    return V_sensor, F_real, m, c, r2, mse, F_test
+
+
+def apartado_4_regimen_transonico(mach_critico, imprimir=True):
+    h = 300 * t_vuelo
+    T = np.interp(h, h_atm, T_atm)
+    a = np.sqrt(T * GAMMA * R_AIRE)
+    M = v_vuelo / a
+    t_c = mt.raiz_cambio_signo(t_vuelo, M - mach_critico)
     if imprimir:
         if t_c is not None:
-            print(f"El cohete alcanza Mach {mach_crítico:.2f} en t = {t_c:.2f} s, "
+            print(f"El cohete alcanza Mach {mach_critico:.2f} en t = {t_c:.2f} s, "
                   f"entrando en régimen supersónico/transónico.")
         else:
-            print(f"El cohete nunca alcanza Mach {mach_crítico:.2f} "
+            print(f"El cohete nunca alcanza Mach {mach_critico:.2f} "
                   f"(su máximo es {M.max():.2f}).")
     return t_vuelo, M, t_c
 
@@ -56,47 +77,3 @@ def apartado_6_altitud_apogeo(imprimir=True):
               f"{h_total:.2f} m ({h_total / 1000:.2f} km), cota coherente con un "
               f"cohete sonda suborbital alcanzando la estratosfera baja.")
     return t_vuelo, v_vuelo, h_total
-# ============================================================
-#  physics_calibracion.py
-#  Interpretación física de la calibración del sensor de empuje
-# ============================================================
-from mathematics import my_regresion, my_predecirempuje
-
-def analizar_calibracion(voltaje_sensor, fuerza_real, V_test=4.0):
-    """
-    Ejecuta la regresión y devuelve un diccionario con los
-    resultados físicos + imprime la interpretación en terminal.
-    """
-    c, m, r2, mse = my_regresion(voltaje_sensor, fuerza_real)
-    F_test = float(my_predecirempuje(c, m, V_test))
-
-    # ---- Consistencia física ----
-    fondo_escala = float(my_predecirempuje(c, m, 5.0))     # a 5 V
-    offset_rel   = abs(c) / fondo_escala * 100.0          # % del fondo de escala
-
-    print("=" * 60)
-    print("CALIBRACIÓN DEL MOTOR (Regresión lineal)")
-    print("=" * 60)
-    print(f"Pendiente m = {m:.4f} kN/V  -> sensibilidad del piezoeléctrico")
-    print(f"Offset    c = {c:.4f} kN    -> sesgo del sensor en vacío")
-    print(f"R²          = {r2:.6f}       -> ajuste prácticamente perfecto")
-    print(f"MSE         = {mse:.4f} kN²")
-    print(f"Empuje estimado a {V_test} V: F = {F_test:.2f} kN")
-    print(f"Fondo de escala (5 V): {fondo_escala:.2f} kN")
-    print(f"Offset relativo: {offset_rel:.2f} % del fondo de escala")
-    if abs(c) < 1.0:
-        print("-> El offset es pequeño (<1 kN): el sensor no presenta un sesgo "
-              "significativo, coherente con una calibración de fábrica correcta.")
-    if r2 > 0.999:
-        print("-> R² aprox. 1: el sensor responde de forma lineal en todo el rango "
-              "de medida, por lo que el modelo F = m·V + c es válido.")
-    print(f"-> Orden de magnitud: m aprox. {m:.1f} kN/V es físicamente consistente "
-          f"para una célula de carga de tobera de cohete sonda "
-          f"(fondo de escala aprox. {fondo_escala:.0f} kN).")
-    print("=" * 60)
-
-    return {
-        "c": c, "m": m, "r2": r2, "mse": mse,
-        "V_test": V_test, "F_test": F_test,
-        "fondo_escala": fondo_escala, "offset_rel": offset_rel,
-    }
