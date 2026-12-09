@@ -113,3 +113,76 @@ def crear_interfaz_grafica():
     actualizar_radio(radio.value_selected)  # dibuja lo que haya en el botón marcado
     plt.show()
 ```[cite: 26]
+# ============================================================
+#  gui_calibracion.py
+#  Panel matplotlib para el apartado 2 + Slider interactivo.
+# ============================================================
+import numpy as np
+
+import matplotlib.pyplot as plt
+from matplotlib.widgets import Slider
+from math_cohete import my_regresion, my_predecirempuje
+
+def dibujar_calibracion(ax, voltaje_sensor, fuerza_real, res):
+    """Dibuja la gráfica estática del ajuste en un Axes dado."""
+    m, c = res["m"], res["c"]
+
+    ax.clear()
+    V_line = np.linspace(voltaje_sensor.min() - 0.2,
+                         voltaje_sensor.max() + 0.2, 200)
+
+    ax.scatter(voltaje_sensor, fuerza_real,
+               color='tab:red', zorder=3, s=60,
+               label='Datos de calibración')
+    ax.plot(V_line, my_predecirempuje(c, m, V_line),
+            'b-', lw=2, label=f'F = {m:.2f}·V + {c:.2f}')
+
+    ax.set_xlabel('Voltaje del sensor [V]')
+    ax.set_ylabel('Empuje real [kN]')
+    ax.set_title('2. Calibración del motor — Regresión lineal')
+    ax.grid(True, alpha=0.3)
+    ax.legend(loc='upper left')
+
+    # Reporte numérico superpuesto (requisito GUI)
+    ax.text(0.55, 0.15,
+            f"m = {m:.3f} kN/V\n"
+            f"c = {c:.3f} kN\n"
+            f"R² = {res['r2']:.5f}\n"
+            f"MSE = {res['mse']:.3f} kN²",
+            transform=ax.transAxes, fontsize=11,
+            bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.85))
+
+    return ax
+
+
+def crear_panel_interactivo(fig, ax_graf, ax_slider,
+                            voltaje_sensor, fuerza_real, res):
+    """
+    Añade un Slider que varía el voltaje de consigna V* y muestra
+    en tiempo real el empuje estimado F* = m·V* + c.
+    """
+    m, c = res["m"], res["c"]
+
+    # Texto dinámico sobre la gráfica
+    txt = ax_graf.text(0.55, 0.55, "", transform=ax_graf.transAxes,
+                       fontsize=11, color='darkgreen',
+                       bbox=dict(boxstyle='round', facecolor='honeydew', alpha=0.9))
+
+    # Slider: voltaje de consigna entre 0 y 5 V
+    slider = Slider(ax_slider, 'V* [V]', 0.0, 5.0,
+                    valinit=res["V_test"], valstep=0.01)
+
+    # Punto móvil sobre la recta de ajuste
+    punto, = ax_graf.plot([res["V_test"]], [res["F_test"]],
+                          'go', ms=10, zorder=5)
+
+    def _update(val):
+        F_est = float(my_predecirempuje(c,m, val))
+        punto.set_data([val], [F_est])
+        txt.set_text(f"V* = {val:.2f} V  →  F* = {F_est:.2f} kN")
+        fig.canvas.draw_idle()
+
+    slider.on_changed(_update)
+    _update(res["V_test"])   # estado inicial
+
+    return slider
