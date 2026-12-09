@@ -1,3 +1,7 @@
-Tema 3: Aeromática y Dinamica de Vuelo del Cohete Sonda "AeroPy-I"
-Grupo 13 
-Leonardo Román, Carla Rocha, Javier Revilla, Martina Pérez y Álvaro Reche.
+Grupo 1: Aeromática y Dinamica de Vuelo del Cohete Sonda "AeroPy-I"
+
+Leonardo Román Li
+Carla Rocha Rodríguez
+Javier Revilla Martin
+Martina Pérez Parrilla
+Álvaro Reche Calvo
