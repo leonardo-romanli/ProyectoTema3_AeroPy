@@ -56,7 +56,6 @@ def apartado_6_altitud_apogeo(imprimir=True):
               f"{h_total:.2f} m ({h_total / 1000:.2f} km), cota coherente con un "
               f"cohete sonda suborbital alcanzando la estratosfera baja.")
     return t_vuelo, v_vuelo, h_total
-```[cite: 8, 9, 24, 25, 27]
 # ============================================================
 #  physics_calibracion.py
 #  Interpretación física de la calibración del sensor de empuje

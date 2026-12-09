@@ -30,6 +30,7 @@ def crear_interfaz_grafica():
         apoyos, reacciones = ph.apartado_1_balance_masas(imprimir)
         r_kn = reacciones / 1000.0
         ax.bar(apoyos, r_kn, color=COLOR_ACENTO, edgecolor="black", label="Reacción [kN]")
+        ax.margins(y=0.35)
         txt = (
             f"R1 = {r_kn[0]:.2f} kN | R2 = {r_kn[1]:.2f} kN | R3 = {r_kn[2]:.2f} kN\n"
             f"Suma = {np.sum(reacciones):.1f} N"
