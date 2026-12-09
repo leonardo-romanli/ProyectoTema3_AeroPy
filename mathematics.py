@@ -92,3 +92,70 @@ def gauss_seidel(A, b, tol=1e-10, max_iter=500):
             return x
     return x
 ```[cite: 25, 27]
+#  Regresión lineal por mínimos cuadrados, con numpy.
+
+import numpy as np
+
+def ajuste_lineal(V, F):
+    V = np.asarray(V, dtype=float)
+    F = np.asarray(F, dtype=float)
+    N = V.size
+      
+    A = np.array([[np.dot(V, V), np.sum(V)],
+                  [np.sum(V),    N        ]])
+    b = np.array([np.dot(V, F), np.sum(F)])
+
+    m, c = np.linalg.solve(A, b)
+
+    # Métricas de bondad del ajuste (vectorizadas)
+    F_pred = m * V + c
+    ss_res = np.sum((F - F_pred) ** 2)
+    ss_tot = np.sum((F - np.mean(F)) ** 2)
+    r2  = 1.0 - ss_res / ss_tot
+    mse = np.mean((F - F_pred) ** 2)
+
+    return m, c, r2, mse
+
+
+def predecir_empuje(m, c, V):
+    """Evalúa el modelo F = m·V + c (vectorizado)."""
+    return m * np.asarray(V, dtype=float) + c
+
+#regresion lineal sin numpy
+
+def my_regresion(x, y):
+    n = len(x)
+    if n != len(y):
+        raise ValueError("x e y deben tener la misma longitud")
+    if n < 2:
+        raise ValueError("Se necesitan al menos 2 puntos")
+
+    # ---- Sumas del sistema de ecuaciones normales ----
+    Sx  = sum(x)
+    Sy  = sum(y)
+    Sxx = sum(xi * xi for xi in x)
+    Sxy = sum(xi * yi for xi, yi in zip(x, y))
+
+
+    denom = n * Sxx - Sx * Sx
+    if abs(denom) < 1e-12:
+        raise ValueError("Sistema singular: todos los x son iguales")
+
+    a1 = (n * Sxy - Sx * Sy) / denom       # pendiente
+    a0 = (Sy - a1 * Sx) / n                 # ordenada en el origen
+
+    # ---- Bondad del ajuste ----
+    y_pred = [a0 + a1 * xi for xi in x]
+    y_mean = Sy / n
+    ss_res = sum((yi - pi) ** 2 for yi, pi in zip(y, y_pred))
+    ss_tot = sum((yi - y_mean) ** 2 for yi in y)
+    r2 = 1.0 - ss_res / ss_tot if ss_tot > 0 else 0.0
+    mse = ss_res / n
+    return a0, a1, r2, mse
+
+
+def my_predecirempuje(a0, a1, V):
+    """Evalúa F = a0 + a1·V para un valor o lista de voltajes."""
+    if isinstance(V, (list, tuple)):
+        return [a0 + a1 * v for v in V]
+    return a0 + a1 * V
