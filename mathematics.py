@@ -179,3 +179,37 @@ def my_predecirempuje(a0, a1, V):
     if isinstance(V, (list, tuple)):
         return [a0 + a1 * v for v in V]
     return a0 + a1 * V
+
+ESCALA = 1000.0  # [m] se trabaja en km para acondicionar Vandermonde
+
+
+def ajustar_a_rango(h, h_nodos):
+    return np.clip(h, np.min(h_nodos), np.max(h_nodos))
+
+
+def matriz_vandermonde(x_nodos):
+    x_n = np.asarray(x_nodos, dtype=float) / ESCALA
+    return x_n[:, None] ** np.arange(x_n.size)
+
+
+def numero_condicion_vandermonde(x_nodos):
+    return np.linalg.cond(matriz_vandermonde(x_nodos))
+
+
+def my_interpolation_vandermonde(x_nodos, y_nodos, x_eval):
+    x_e = np.atleast_1d(np.asarray(x_eval, dtype=float)) / ESCALA
+    potencias = np.arange(np.size(x_nodos))
+    coef = np.linalg.solve(
+        matriz_vandermonde(x_nodos), np.asarray(y_nodos, dtype=float)
+    )
+    return (x_e[:, None] ** potencias) @ coef
+
+
+def my_interpolation_lagrange(x_nodos, y_nodos, x_eval):
+    x_n = np.asarray(x_nodos, dtype=float) / ESCALA
+    x_e = np.atleast_1d(np.asarray(x_eval, dtype=float)) / ESCALA
+    diagonal = np.eye(x_n.size, dtype=bool)
+    num = np.where(diagonal, 1.0, x_e[:, None, None] - x_n[None, None, :])
+    den = np.where(diagonal, 1.0, x_n[:, None] - x_n[None, :])
+    base = np.prod(num, axis=2) / np.prod(den, axis=1)
+    return base @ np.asarray(y_nodos, dtype=float)
