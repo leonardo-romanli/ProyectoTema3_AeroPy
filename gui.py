@@ -60,6 +60,7 @@ def crear_interfaz_grafica():
         t, v, h_total = ph.apartado_6_altitud_apogeo(imprimir)
         ax.plot(t, v, color="navy", label="v(t) [m/s]")
         ax.fill_between(t, v, color="skyblue", alpha=0.45, label="Área = h_total")
+        ax.set_ylim(0, v.max() * 1.18)
         ax.text(0.02, 0.95, f"h_total = {h_total:.2f} m ({h_total/1000:.2f} km)",
                 transform=ax.transAxes, va="top")
         ax.set_xlabel("t [s]")
