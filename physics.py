@@ -61,7 +61,7 @@ def apartado_6_altitud_apogeo(imprimir=True):
 #  physics_calibracion.py
 #  Interpretación física de la calibración del sensor de empuje
 # ============================================================
-from math_cohete import my_regresion, my_predecirempuje
+from mathematics import my_regresion, my_predecirempuje
 
 def analizar_calibracion(voltaje_sensor, fuerza_real, V_test=4.0):
     """
