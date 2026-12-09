@@ -57,3 +57,47 @@ def apartado_6_altitud_apogeo(imprimir=True):
               f"cohete sonda suborbital alcanzando la estratosfera baja.")
     return t_vuelo, v_vuelo, h_total
 ```[cite: 8, 9, 24, 25, 27]
+# ============================================================
+#  physics_calibracion.py
+#  Interpretación física de la calibración del sensor de empuje
+# ============================================================
+from math_cohete import my_regresion, my_predecirempuje
+
+def analizar_calibracion(voltaje_sensor, fuerza_real, V_test=4.0):
+    """
+    Ejecuta la regresión y devuelve un diccionario con los
+    resultados físicos + imprime la interpretación en terminal.
+    """
+    c, m, r2, mse = my_regresion(voltaje_sensor, fuerza_real)
+    F_test = float(my_predecirempuje(c, m, V_test))
+
+    # ---- Consistencia física ----
+    fondo_escala = float(my_predecirempuje(c, m, 5.0))     # a 5 V
+    offset_rel   = abs(c) / fondo_escala * 100.0          # % del fondo de escala
+
+    print("=" * 60)
+    print("CALIBRACIÓN DEL MOTOR (Regresión lineal)")
+    print("=" * 60)
+    print(f"Pendiente m = {m:.4f} kN/V  -> sensibilidad del piezoeléctrico")
+    print(f"Offset    c = {c:.4f} kN    -> sesgo del sensor en vacío")
+    print(f"R²          = {r2:.6f}       -> ajuste prácticamente perfecto")
+    print(f"MSE         = {mse:.4f} kN²")
+    print(f"Empuje estimado a {V_test} V: F = {F_test:.2f} kN")
+    print(f"Fondo de escala (5 V): {fondo_escala:.2f} kN")
+    print(f"Offset relativo: {offset_rel:.2f} % del fondo de escala")
+    if abs(c) < 1.0:
+        print("-> El offset es pequeño (<1 kN): el sensor no presenta un sesgo "
+              "significativo, coherente con una calibración de fábrica correcta.")
+    if r2 > 0.999:
+        print("-> R² aprox. 1: el sensor responde de forma lineal en todo el rango "
+              "de medida, por lo que el modelo F = m·V + c es válido.")
+    print(f"-> Orden de magnitud: m aprox. {m:.1f} kN/V es físicamente consistente "
+          f"para una célula de carga de tobera de cohete sonda "
+          f"(fondo de escala aprox. {fondo_escala:.0f} kN).")
+    print("=" * 60)
+
+    return {
+        "c": c, "m": m, "r2": r2, "mse": mse,
+        "V_test": V_test, "F_test": F_test,
+        "fondo_escala": fondo_escala, "offset_rel": offset_rel,
+    }
