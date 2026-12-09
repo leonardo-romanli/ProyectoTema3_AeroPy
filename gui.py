@@ -1,5 +1,6 @@
 import matplotlib.pyplot as plt
 from matplotlib.widgets import RadioButtons, Slider
+import numpy as np
 import physics as ph
 
 
@@ -25,6 +26,21 @@ def crear_interfaz_grafica():
     ax_radio.set_facecolor(COLOR_PANEL)
 
     # ---------- Dibujos: cada función solo dibuja ----------
+    def dibujo1(imprimir=False):
+        apoyos, reacciones = ph.apartado_1_balance_masas(imprimir)
+        r_kn = reacciones / 1000.0
+        ax.bar(apoyos, r_kn, color=COLOR_ACENTO, edgecolor="black", label="Reacción [kN]")
+        txt = (
+            f"R1 = {r_kn[0]:.2f} kN | R2 = {r_kn[1]:.2f} kN | R3 = {r_kn[2]:.2f} kN\n"
+            f"Suma = {np.sum(reacciones):.1f} N"
+        )
+        ax.text(0.02, 0.95, txt, transform=ax.transAxes, va="top")
+        ax.set_xlabel("Apoyo de la plataforma")
+        ax.set_ylabel("Fuerza de reacción [kN]")
+        ax.set_title("Apartado 1: balance de masas en plataforma")
+        ax.grid(True, axis="y", alpha=0.4)
+        ax.legend(loc="upper right")
+
     def dibujo4(imprimir=False):
         Mc = slider.val
         t, M, tc = ph.apartado_4_regimen_transonico(Mc, imprimir)
@@ -57,9 +73,9 @@ def crear_interfaz_grafica():
 
     # ---------- Registro: aquí se añaden los apartados ----------
     apartados = {
+        1: dibujo1,
         4: dibujo4,
         6: dibujo6,
-        # 1: dibujo1,
         # 2: dibujo2,
     }
 
@@ -96,3 +112,4 @@ def crear_interfaz_grafica():
 
     actualizar_radio(radio.value_selected)  # dibuja lo que haya en el botón marcado
     plt.show()
+```[cite: 26]
