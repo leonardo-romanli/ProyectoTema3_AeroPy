@@ -20,79 +20,99 @@ def integrar_trapecio(x, y):
     # Sumamos el área de todos los trapecios sin usar bucles
     return float(np.sum(y_media * dx))
 
+import numpy as np
+
+
 def gauss_eliminacion(A, b):
+    # Eliminación hacia adelante y sustitución hacia atrás para 3x3 sin bucles
     A_m = np.asarray(A, dtype=float).copy()
     b_v = np.asarray(b, dtype=float).copy()
-    n = len(b_v)
 
-    for k in range(n - 1):
-        pivote = np.argmax(np.abs(A_m[k:, k])) + k
-        if pivote != k:
-            A_m[[k, pivote]] = A_m[[pivote, k]]
-            b_v[[k, pivote]] = b_v[[pivote, k]]
-        factores = A_m[k + 1 :, k] / A_m[k, k]
-        A_m[k + 1 :, k:] -= factores[:, None] * A_m[k, k:]
-        b_v[k + 1 :] -= factores * b_v[k]
+    # Columna 0: pivoteo parcial y eliminación en filas 1 y 2
+    piv0 = int(np.argmax(np.abs(A_m[:, 0])))
+    A_m[[0, piv0]] = A_m[[piv0, 0]]
+    b_v[[0, piv0]] = b_v[[piv0, 0]]
+    fact0 = A_m[1:, 0] / A_m[0, 0]
+    A_m[1:, :] -= fact0[:, None] * A_m[0, :]
+    b_v[1:] -= fact0 * b_v[0]
 
-    x = np.zeros(n, dtype=float)
-    for i in range(n - 1, -1, -1):
-        x[i] = (b_v[i] - np.dot(A_m[i, i + 1 :], x[i + 1 :])) / A_m[i, i]
-    return x
+    # Columna 1: pivoteo parcial en filas 1..2 y eliminación en fila 2
+    piv1 = int(np.argmax(np.abs(A_m[1:, 1]))) + 1
+    A_m[[1, piv1]] = A_m[[piv1, 1]]
+    b_v[[1, piv1]] = b_v[[piv1, 1]]
+    fact1 = A_m[2, 1] / A_m[1, 1]
+    A_m[2, 1:] -= fact1 * A_m[1, 1:]
+    b_v[2] -= fact1 * b_v[1]
+
+    # Sustitución hacia atrás (3x3)
+    x2 = b_v[2] / A_m[2, 2]
+    x1 = (b_v[1] - A_m[1, 2] * x2) / A_m[1, 1]
+    x0 = (b_v[0] - A_m[0, 1] * x1 - A_m[0, 2] * x2) / A_m[0, 0]
+    return np.array([x0, x1, x2], dtype=float)
 
 
 def descomposicion_lu(A, b):
+    # Factorización A = L @ U para 3x3 y resolución de L @ y = b y U @ x = y sin bucles
     A_m = np.asarray(A, dtype=float)
     b_v = np.asarray(b, dtype=float)
-    n = len(b_v)
-    L = np.eye(n, dtype=float)
+
+    L = np.eye(3, dtype=float)
     U = A_m.copy()
 
-    for k in range(n - 1):
-        factores = U[k + 1 :, k] / U[k, k]
-        L[k + 1 :, k] = factores
-        U[k + 1 :, k:] -= factores[:, None] * U[k, k:]
+    # Paso 0
+    L[1:, 0] = U[1:, 0] / U[0, 0]
+    U[1:, :] -= L[1:, [0]] * U[[0], :]
 
-    y = np.zeros(n, dtype=float)
-    for i in range(n):
-        y[i] = b_v[i] - np.dot(L[i, :i], y[:i])
+    # Paso 1
+    L[2:, 1] = U[2:, 1] / U[1, 1]
+    U[2:, 1:] -= L[2:, [1]] * U[[1], 1:]
 
-    x = np.zeros(n, dtype=float)
-    for i in range(n - 1, -1, -1):
-        x[i] = (y[i] - np.dot(U[i, i + 1 :], x[i + 1 :])) / U[i, i]
-    return x
+    # Sustitución hacia adelante: L @ y = b
+    y0 = b_v[0]
+    y1 = b_v[1] - L[1, 0] * y0
+    y2 = b_v[2] - L[2, 0] * y0 - L[2, 1] * y1
+
+    # Sustitución hacia atrás: U @ x = y
+    x2 = y2 / U[2, 2]
+    x1 = (y1 - U[1, 2] * x2) / U[1, 1]
+    x0 = (y0 - U[0, 1] * x1 - U[0, 2] * x2) / U[0, 0]
+    return np.array([x0, x1, x2], dtype=float)
 
 
-def jacobi(A, b, tol=1e-10, max_iter=500):
+def jacobi(A, b, tol=1e-10, n_iter=200):
+    # Forma matricial estacionaria x^(k+1) = D^(-1) (b - (L + U) x^(k)) sin bucles
     A_m = np.asarray(A, dtype=float)
     b_v = np.asarray(b, dtype=float)
     diag = np.diag(A_m)
     R = A_m - np.diagflat(diag)
-    x = np.zeros_like(b_v, dtype=float)
 
-    for _ in range(max_iter):
-        x_nuevo = (b_v - R @ x) / diag
-        if np.linalg.norm(x_nuevo - x, ord=np.inf) < tol:
-            return x_nuevo
-        x = x_nuevo
-    return x
+    # Matriz de iteración T_J = -D^(-1) R y término independiente c_J = D^(-1) b
+    T_j = -R / diag[:, None]
+    c_j = b_v / diag
+
+    # Potencia matricial vectorizada: x^(k) = T_j^k x^(0) + (I - T_j^k)(I - T_j)^(-1) c_j
+    I = np.eye(3, dtype=float)
+    T_pow = np.linalg.matrix_power(T_j, n_iter)
+    x_sol = T_pow @ np.zeros(3, dtype=float) + np.linalg.solve(I - T_j, (I - T_pow) @ c_j)
+    return x_sol
 
 
-def gauss_seidel(A, b, tol=1e-10, max_iter=500):
+def gauss_seidel(A, b, n_iter=200):
+    # Forma matricial estacionaria (D + L) x^(k+1) = b - U x^(k) sin bucles
     A_m = np.asarray(A, dtype=float)
     b_v = np.asarray(b, dtype=float)
-    n = len(b_v)
-    x = np.zeros_like(b_v, dtype=float)
 
-    for _ in range(max_iter):
-        x_ant = x.copy()
-        for i in range(n):
-            suma = np.dot(A_m[i, :i], x[:i]) + np.dot(A_m[i, i + 1 :], x_ant[i + 1 :])
-            x[i] = (b_v[i] - suma) / A_m[i, i]
-        if np.linalg.norm(x - x_ant, ord=np.inf) < tol:
-            return x
-    return x
-```[cite: 25, 27]
-#  Regresión lineal por mínimos cuadrados, con numpy.
+    DL = np.tril(A_m)      # D + L (triangular inferior)
+    U = np.triu(A_m, k=1)  # Estrictamente triangular superior
+
+    # x^(k+1) = T_GS x^(k) + c_GS, con T_GS = -(D + L)^(-1) U y c_GS = (D + L)^(-1) b
+    T_gs = -np.linalg.solve(DL, U)
+    c_gs = np.linalg.solve(DL, b_v)
+
+    I = np.eye(3, dtype=float)
+    T_pow = np.linalg.matrix_power(T_gs, n_iter)
+    x_sol = T_pow @ np.zeros(3, dtype=float) + np.linalg.solve(I - T_gs, (I - T_pow) @ c_gs)
+    return x_sol
 
 import numpy as np
 
