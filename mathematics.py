@@ -20,6 +20,75 @@ def integrar_trapecio(x, y):
     # Sumamos el área de todos los trapecios sin usar bucles
     return float(np.sum(y_media * dx))
 
-def resolver_sistema_lineal(A, b):
-    # Resuelve el sistema lineal A @ x = b mediante descomposición LU vectorizada
-    return np.linalg.solve(np.asarray(A, dtype=float), np.asarray(b, dtype=float))
+def gauss_eliminacion(A, b):
+    A_m = np.asarray(A, dtype=float).copy()
+    b_v = np.asarray(b, dtype=float).copy()
+    n = len(b_v)
+
+    for k in range(n - 1):
+        pivote = np.argmax(np.abs(A_m[k:, k])) + k
+        if pivote != k:
+            A_m[[k, pivote]] = A_m[[pivote, k]]
+            b_v[[k, pivote]] = b_v[[pivote, k]]
+        factores = A_m[k + 1 :, k] / A_m[k, k]
+        A_m[k + 1 :, k:] -= factores[:, None] * A_m[k, k:]
+        b_v[k + 1 :] -= factores * b_v[k]
+
+    x = np.zeros(n, dtype=float)
+    for i in range(n - 1, -1, -1):
+        x[i] = (b_v[i] - np.dot(A_m[i, i + 1 :], x[i + 1 :])) / A_m[i, i]
+    return x
+
+
+def descomposicion_lu(A, b):
+    A_m = np.asarray(A, dtype=float)
+    b_v = np.asarray(b, dtype=float)
+    n = len(b_v)
+    L = np.eye(n, dtype=float)
+    U = A_m.copy()
+
+    for k in range(n - 1):
+        factores = U[k + 1 :, k] / U[k, k]
+        L[k + 1 :, k] = factores
+        U[k + 1 :, k:] -= factores[:, None] * U[k, k:]
+
+    y = np.zeros(n, dtype=float)
+    for i in range(n):
+        y[i] = b_v[i] - np.dot(L[i, :i], y[:i])
+
+    x = np.zeros(n, dtype=float)
+    for i in range(n - 1, -1, -1):
+        x[i] = (y[i] - np.dot(U[i, i + 1 :], x[i + 1 :])) / U[i, i]
+    return x
+
+
+def jacobi(A, b, tol=1e-10, max_iter=500):
+    A_m = np.asarray(A, dtype=float)
+    b_v = np.asarray(b, dtype=float)
+    diag = np.diag(A_m)
+    R = A_m - np.diagflat(diag)
+    x = np.zeros_like(b_v, dtype=float)
+
+    for _ in range(max_iter):
+        x_nuevo = (b_v - R @ x) / diag
+        if np.linalg.norm(x_nuevo - x, ord=np.inf) < tol:
+            return x_nuevo
+        x = x_nuevo
+    return x
+
+
+def gauss_seidel(A, b, tol=1e-10, max_iter=500):
+    A_m = np.asarray(A, dtype=float)
+    b_v = np.asarray(b, dtype=float)
+    n = len(b_v)
+    x = np.zeros_like(b_v, dtype=float)
+
+    for _ in range(max_iter):
+        x_ant = x.copy()
+        for i in range(n):
+            suma = np.dot(A_m[i, :i], x[:i]) + np.dot(A_m[i, i + 1 :], x_ant[i + 1 :])
+            x[i] = (b_v[i] - suma) / A_m[i, i]
+        if np.linalg.norm(x - x_ant, ord=np.inf) < tol:
+            return x
+    return x
+```[cite: 25, 27]
