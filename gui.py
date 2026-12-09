@@ -21,12 +21,14 @@ def crear_interfaz_grafica():
     ax_slider_v = fig.add_axes([0.35, 0.08, 0.6, 0.04])  # slider Apartado 2
     ax_slider_t = fig.add_axes([0.35, 0.08, 0.6, 0.04])  # slider Apartado 3
     ax_slider_m = fig.add_axes([0.35, 0.08, 0.6, 0.04])  # slider Apartado 4
+    ax_slider_a = fig.add_axes([0.35, 0.08, 0.6, 0.04])  # slider Apartado 5
 
     fig.patch.set_facecolor(COLOR_FONDO)
     ax.set_facecolor(COLOR_GRAFICA)
     ax_slider_v.set_facecolor(COLOR_PANEL)
     ax_slider_t.set_facecolor(COLOR_PANEL)
     ax_slider_m.set_facecolor(COLOR_PANEL)
+    ax_slider_a.set_facecolor(COLOR_PANEL)
     ax_radio.set_facecolor(COLOR_PANEL)
 
     # ---------- Dibujos: cada función solo dibuja ----------
@@ -99,17 +101,87 @@ def crear_interfaz_grafica():
 
     def dibujo4(imprimir=False):
         Mc = slider_m.val
-        t, M, tc = ph.apartado_4_regimen_transonico(Mc, imprimir)
-        ax.plot(t, M, label="M(t)")
-        ax.axhline(Mc, color="r", ls="--", label=f"M = {Mc:.2f}")
-        if tc is not None:
-            ax.axvline(tc, color="g", ls=":", label=f"t_c = {tc:.2f} s")
-        txt = f"t_c = {tc:.2f} s" if tc is not None else "Sin solución"
-        ax.text(0.02, 0.95, txt, transform=ax.transAxes, va="top")
-        ax.set_xlabel("t [s]")
-        ax.set_ylabel("Mach")
-        ax.set_title("Apartado 4: régimen transónico")
-        ax.legend(loc="lower right")
+        t, M, res = ph.apartado_4_regimen_transonico(Mc, imprimir)
+        raices = res["raices"]
+        t_bis = res["biseccion"]
+        t_new = res["newton"]
+        t_np = res["numpy"]
+
+        ax.plot(t, M, color="navy", lw=2, label="Número de Mach M(t)")
+        ax.axhline(Mc, color=COLOR_ACENTO, ls="--", lw=1.8, label=f"M_crít = {Mc:.2f}")
+
+        if raices.size > 0:
+            ax.fill_between(t, Mc, M, where=(M >= Mc), color=COLOR_ACENTO, alpha=0.18)
+
+            ax.axvline(raices[0], color="darkgreen", ls=":", lw=1.5,
+                       label=f"Entrada: t1 = {raices[0]:.2f} s")
+            ax.plot(raices[0], Mc, "go", ms=8, zorder=5)
+
+            if raices.size > 1:
+                ax.axvline(raices[1], color="purple", ls=":", lw=1.5,
+                           label=f"Salida: t2 = {raices[1]:.2f} s")
+                ax.plot(raices[1], Mc, "mo", ms=8, zorder=5)
+
+            txt = (
+                f"M_crít = {Mc:.2f} (M_máx = {res['m_max']:.2f})\n"
+                f"Newton:    t1 = {t_new[0]:.3f} s"
+                + (f" | t2 = {t_new[1]:.3f} s\n" if t_new.size > 1 else "\n")
+                + f"Bisección: t1 = {t_bis[0]:.3f} s\n"
+                + f"NumPy:     t1 = {t_np[0]:.3f} s"
+            )
+        else:
+            txt = (
+                f"M_crít = {Mc:.2f} no alcanzado\n"
+                f"Pico máximo: M_máx = {res['m_max']:.2f}"
+            )
+
+        ax.set_ylim(0, max(2.65, M.max() * 1.15))
+        ax.text(0.97, 0.95, txt, transform=ax.transAxes, ha="right", va="top",
+                bbox=dict(boxstyle="round", facecolor="white", alpha=0.88))
+        ax.set_xlabel("Tiempo [s]")
+        ax.set_ylabel("Número de Mach [-]")
+        ax.set_title("Apartado 4: régimen transónico / supersónico")
+        ax.grid(True, alpha=0.4)
+        ax.legend(loc="lower right", fontsize=8.5)
+
+    def dibujo5(imprimir=False):
+        t_marca = slider_a.val
+        t, res = ph.apartado_5_acelerometro(t_marca, imprimir)
+        a_3pts = res["a_3pts"]
+        a_np = res["a_np"]
+
+        ax.plot(t, a_3pts, color="navy", lw=2, label="my 3 puntos (2º orden)")
+        ax.plot(t, a_np, color=COLOR_ACENTO, ls="--", lw=1.5, label="NumPy (np.gradient)")
+        ax.axhline(0.0, color="black", ls=":", lw=1.1)
+
+        # Sombreado positivo (impulso) y negativo (frenado)
+        ax.fill_between(t, 0, a_3pts, where=(a_3pts >= 0), color="limegreen", alpha=0.18)
+        ax.fill_between(t, 0, a_3pts, where=(a_3pts < 0), color="crimson", alpha=0.15)
+
+        # Punto interactivo del slider
+        ax.axvline(t_marca, color="gray", ls="-.", lw=1)
+        ax.plot(t_marca, res["a_inst"], "ro", ms=8, zorder=5,
+                label=f"t = {t_marca:.1f} s → {res['a_inst']:.2f} m/s²")
+
+        # Marcador del cruce por cero (velocidad máxima)
+        if res["t_vmax"] is not None:
+            ax.plot(res["t_vmax"], 0.0, "ks", ms=6, zorder=5,
+                    label=f"a = 0 (v_máx) en t = {res['t_vmax']:.2f} s")
+
+        txt = (
+            f"t = {t_marca:.1f} s → a = {res['a_inst']:.2f} m/s² ({res['a_inst']/ph.G0:.2f} g)\n"
+            f"a_máx = +{res['a_max']:.2f} m/s² ({res['a_max']/ph.G0:.2f} g) en t = {res['t_amax']:.1f} s\n"
+            f"a_mín = {res['a_min']:.2f} m/s² ({res['a_min']/ph.G0:.2f} g) en t = {res['t_amin']:.1f} s\n"
+            f"Error máx vs NumPy: {res['dif_max']:.2e} m/s²"
+        )
+        ax.set_ylim(res["a_min"] * 1.25, res["a_max"] * 1.32)
+        ax.text(0.97, 0.95, txt, transform=ax.transAxes, ha="right", va="top",
+                bbox=dict(boxstyle="round", facecolor="white", alpha=0.88), fontsize=8.5)
+        ax.set_xlabel("Tiempo [s]")
+        ax.set_ylabel("Aceleración longitudinal [m/s²]")
+        ax.set_title("Apartado 5: acelerómetro virtual (derivación 3 puntos)")
+        ax.grid(True, alpha=0.4)
+        ax.legend(loc="lower left", fontsize=8.5)
 
     def dibujo6(imprimir=False):
         t, v, h_total = ph.apartado_6_altitud_apogeo(imprimir)
@@ -124,16 +196,13 @@ def crear_interfaz_grafica():
         ax.grid(True, alpha=0.4)
         ax.legend(loc="upper right")
 
-    def dibujo_pendiente(n):
-        ax.text(0.5, 0.5, f"Apartado {n}: pendiente",
-                ha="center", va="center", transform=ax.transAxes)
-
-    # ---------- Registro: aquí se añaden los apartados ----------
+    # ---------- Registro: todos los apartados del 1 al 6 ----------
     apartados = {
         1: dibujo1,
         2: dibujo2,
         3: dibujo3,
         4: dibujo4,
+        5: dibujo5,
         6: dibujo6,
     }
 
@@ -158,16 +227,23 @@ def crear_interfaz_grafica():
     slider_m.label.set_color(COLOR_TEXTO)
     slider_m.valtext.set_color(COLOR_TEXTO)
 
+    slider_a = Slider(ax_slider_a, "Tiempo t [s]", 0.0, 60.0, valinit=10.0,
+                      color=COLOR_ACENTO)
+    slider_a.label.set_color(COLOR_TEXTO)
+    slider_a.valtext.set_color(COLOR_TEXTO)
+
     # ---------- Un único sitio que redibuja ----------
     def mostrar(n, imprimir):
         ax.clear()
         ax_slider_v.set_visible(n == 2)
         ax_slider_t.set_visible(n == 3)
         ax_slider_m.set_visible(n == 4)
-        if n in apartados:
-            apartados[n](imprimir)
-        else:
-            dibujo_pendiente(n)
+        ax_slider_a.set_visible(n == 5)
+        ax_slider_v.set_zorder(2 if n == 2 else 0)
+        ax_slider_t.set_zorder(2 if n == 3 else 0)
+        ax_slider_m.set_zorder(2 if n == 4 else 0)
+        ax_slider_a.set_zorder(2 if n == 5 else 0)
+        apartados[n](imprimir)
         fig.canvas.draw_idle()
 
     def actualizar_radio(etiqueta):
@@ -175,18 +251,26 @@ def crear_interfaz_grafica():
         mostrar(n, imprimir=True)
 
     def actualizar_slider_v(valor):
-        mostrar(2, imprimir=False)
+        if radio.value_selected == "Apartado 2":
+            mostrar(2, imprimir=False)
 
     def actualizar_slider_t(valor):
-        mostrar(3, imprimir=False)
+        if radio.value_selected == "Apartado 3":
+            mostrar(3, imprimir=False)
 
     def actualizar_slider_m(valor):
-        mostrar(4, imprimir=False)
+        if radio.value_selected == "Apartado 4":
+            mostrar(4, imprimir=False)
+
+    def actualizar_slider_a(valor):
+        if radio.value_selected == "Apartado 5":
+            mostrar(5, imprimir=False)
 
     radio.on_clicked(actualizar_radio)
     slider_v.on_changed(actualizar_slider_v)
     slider_t.on_changed(actualizar_slider_t)
     slider_m.on_changed(actualizar_slider_m)
+    slider_a.on_changed(actualizar_slider_a)
 
     actualizar_radio(radio.value_selected)
     plt.show()
