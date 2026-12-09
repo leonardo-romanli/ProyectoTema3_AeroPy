@@ -1,4 +1,4 @@
-# Grupo 1: Aeromática y Dinamica de Vuelo del Cohete Sonda "AeroPy-I"
+# Grupo 13: Aeromática y Dinamica de Vuelo del Cohete Sonda "AeroPy-I"
 
 Leonardo Román Li 
 
