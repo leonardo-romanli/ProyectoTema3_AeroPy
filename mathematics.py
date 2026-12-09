@@ -19,3 +19,7 @@ def integrar_trapecio(x, y):
     y_media = 0.5 * (y[:-1] + y[1:])
     # Sumamos el área de todos los trapecios sin usar bucles
     return float(np.sum(y_media * dx))
+
+def resolver_sistema_lineal(A, b):
+    # Resuelve el sistema lineal A @ x = b mediante descomposición LU vectorizada
+    return np.linalg.solve(np.asarray(A, dtype=float), np.asarray(b, dtype=float))
