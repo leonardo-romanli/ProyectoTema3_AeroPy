@@ -112,7 +112,7 @@ def crear_interfaz_grafica():
 
     actualizar_radio(radio.value_selected)  # dibuja lo que haya en el botón marcado
     plt.show()
-```[cite: 26]
+
 # ============================================================
 #  gui_calibracion.py
 #  Panel matplotlib para el apartado 2 + Slider interactivo.
@@ -121,7 +121,7 @@ import numpy as np
 
 import matplotlib.pyplot as plt
 from matplotlib.widgets import Slider
-from math_cohete import my_regresion, my_predecirempuje
+from mathematics import my_regresion, my_predecirempuje
 
 def dibujar_calibracion(ax, voltaje_sensor, fuerza_real, res):
     """Dibuja la gráfica estática del ajuste en un Axes dado."""
