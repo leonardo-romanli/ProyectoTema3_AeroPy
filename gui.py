@@ -16,14 +16,16 @@ def crear_interfaz_grafica():
     COLOR_ACENTO = "#ff4800"     # naranja cohete
 
     fig = plt.figure(figsize=(10, 5.5))
-    ax = fig.add_axes([0.35, 0.25, 0.6, 0.65])         # eje principal
-    ax_radio = fig.add_axes([0.03, 0.4, 0.2, 0.4])     # panel izquierdo
+    ax = fig.add_axes([0.35, 0.25, 0.6, 0.65])          # eje principal
+    ax_radio = fig.add_axes([0.03, 0.4, 0.2, 0.4])      # panel izquierdo
     ax_slider_v = fig.add_axes([0.35, 0.08, 0.6, 0.04])  # slider Apartado 2
+    ax_slider_t = fig.add_axes([0.35, 0.08, 0.6, 0.04])  # slider Apartado 3
     ax_slider_m = fig.add_axes([0.35, 0.08, 0.6, 0.04])  # slider Apartado 4
 
     fig.patch.set_facecolor(COLOR_FONDO)
     ax.set_facecolor(COLOR_GRAFICA)
     ax_slider_v.set_facecolor(COLOR_PANEL)
+    ax_slider_t.set_facecolor(COLOR_PANEL)
     ax_slider_m.set_facecolor(COLOR_PANEL)
     ax_radio.set_facecolor(COLOR_PANEL)
 
@@ -66,6 +68,35 @@ def crear_interfaz_grafica():
         ax.grid(True, alpha=0.4)
         ax.legend(loc="upper left")
 
+    def dibujo3(imprimir=False):
+        t_marca = slider_t.val
+        t, _, T_dict = ph.apartado_3_perfil_atmosferico(imprimir)
+        ax.plot(t, T_dict["Numpy"], "b-", lw=2, label="Numpy (np.interp)")
+        ax.plot(t, T_dict["Vandermonde"], "r--", label="Vandermonde")
+        ax.plot(t, T_dict["Lagrange"], "g:", lw=2, label="Lagrange")
+        ax.axvline(t_marca, color="gray", ls="-.", lw=1)
+
+        T_np = ph.temperatura_en_instante(t_marca, "Numpy")
+        T_vd = ph.temperatura_en_instante(t_marca, "Vandermonde")
+        T_lg = ph.temperatura_en_instante(t_marca, "Lagrange")
+        ax.plot(t_marca, T_np, "bo")
+        ax.plot(t_marca, T_vd, "rs")
+        ax.plot(t_marca, T_lg, "g^")
+
+        txt = (
+            f"t = {t_marca:.1f} s | h = {float(ph.altitud_modelo(t_marca)):.0f} m\n"
+            f"Numpy:       {T_np:.2f} K\n"
+            f"Vandermonde: {T_vd:.2f} K\n"
+            f"Lagrange:    {T_lg:.2f} K"
+        )
+        ax.text(0.97, 0.95, txt, transform=ax.transAxes, ha="right", va="top",
+                bbox=dict(boxstyle="round", facecolor="white", alpha=0.85))
+        ax.set_xlabel("Tiempo [s]")
+        ax.set_ylabel("Temperatura [K]")
+        ax.set_title("Apartado 3: temperatura ambiente durante el vuelo")
+        ax.grid(True, alpha=0.4)
+        ax.legend(loc="lower left")
+
     def dibujo4(imprimir=False):
         Mc = slider_m.val
         t, M, tc = ph.apartado_4_regimen_transonico(Mc, imprimir)
@@ -101,6 +132,7 @@ def crear_interfaz_grafica():
     apartados = {
         1: dibujo1,
         2: dibujo2,
+        3: dibujo3,
         4: dibujo4,
         6: dibujo6,
     }
@@ -116,6 +148,11 @@ def crear_interfaz_grafica():
     slider_v.label.set_color(COLOR_TEXTO)
     slider_v.valtext.set_color(COLOR_TEXTO)
 
+    slider_t = Slider(ax_slider_t, "Tiempo t [s]", 0.0, 60.0, valinit=30.0,
+                      color=COLOR_ACENTO)
+    slider_t.label.set_color(COLOR_TEXTO)
+    slider_t.valtext.set_color(COLOR_TEXTO)
+
     slider_m = Slider(ax_slider_m, "Mach crítico", 0.8, 2.5, valinit=1.2,
                       color=COLOR_ACENTO)
     slider_m.label.set_color(COLOR_TEXTO)
@@ -124,8 +161,9 @@ def crear_interfaz_grafica():
     # ---------- Un único sitio que redibuja ----------
     def mostrar(n, imprimir):
         ax.clear()
-        ax_slider_v.set_visible(n == 2)    # slider voltaje solo en el 2
-        ax_slider_m.set_visible(n == 4)    # slider Mach solo en el 4
+        ax_slider_v.set_visible(n == 2)
+        ax_slider_t.set_visible(n == 3)
+        ax_slider_m.set_visible(n == 4)
         if n in apartados:
             apartados[n](imprimir)
         else:
@@ -139,11 +177,15 @@ def crear_interfaz_grafica():
     def actualizar_slider_v(valor):
         mostrar(2, imprimir=False)
 
+    def actualizar_slider_t(valor):
+        mostrar(3, imprimir=False)
+
     def actualizar_slider_m(valor):
         mostrar(4, imprimir=False)
 
     radio.on_clicked(actualizar_radio)
     slider_v.on_changed(actualizar_slider_v)
+    slider_t.on_changed(actualizar_slider_t)
     slider_m.on_changed(actualizar_slider_m)
 
     actualizar_radio(radio.value_selected)
