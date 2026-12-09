@@ -1,7 +1,11 @@
-Grupo 1: Aeromática y Dinamica de Vuelo del Cohete Sonda "AeroPy-I"
+# Grupo 1: Aeromática y Dinamica de Vuelo del Cohete Sonda "AeroPy-I"
 
-Leonardo Román Li
-Carla Rocha Rodríguez
+Leonardo Román Li 
+
+Carla Rocha Rodríguez 
+
 Javier Revilla Martin
+
 Martina Pérez Parrilla
+
 Álvaro Reche Calvo
