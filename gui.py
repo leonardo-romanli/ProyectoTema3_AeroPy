@@ -16,13 +16,15 @@ def crear_interfaz_grafica():
     COLOR_ACENTO = "#ff4800"     # naranja cohete
 
     fig = plt.figure(figsize=(10, 5.5))
-    ax = fig.add_axes([0.35, 0.25, 0.6, 0.65])       # eje principal
-    ax_radio = fig.add_axes([0.03, 0.4, 0.2, 0.4])   # panel izquierdo
-    ax_slider = fig.add_axes([0.35, 0.08, 0.6, 0.04])
+    ax = fig.add_axes([0.35, 0.25, 0.6, 0.65])         # eje principal
+    ax_radio = fig.add_axes([0.03, 0.4, 0.2, 0.4])     # panel izquierdo
+    ax_slider_v = fig.add_axes([0.35, 0.08, 0.6, 0.04])  # slider Apartado 2
+    ax_slider_m = fig.add_axes([0.35, 0.08, 0.6, 0.04])  # slider Apartado 4
 
     fig.patch.set_facecolor(COLOR_FONDO)
     ax.set_facecolor(COLOR_GRAFICA)
-    ax_slider.set_facecolor(COLOR_PANEL)
+    ax_slider_v.set_facecolor(COLOR_PANEL)
+    ax_slider_m.set_facecolor(COLOR_PANEL)
     ax_radio.set_facecolor(COLOR_PANEL)
 
     # ---------- Dibujos: cada función solo dibuja ----------
@@ -42,8 +44,30 @@ def crear_interfaz_grafica():
         ax.grid(True, axis="y", alpha=0.4)
         ax.legend(loc="upper right")
 
+    def dibujo2(imprimir=False):
+        V_star = slider_v.val
+        V, F, m, c, r2, mse, F_star = ph.apartado_2_calibracion_motor(V_star, imprimir)
+        V_line = np.linspace(V.min() - 0.2, V.max() + 0.2, 200)
+
+        ax.scatter(V, F, color="crimson", zorder=3, s=55, label="Datos de calibración")
+        ax.plot(V_line, m * V_line + c, color="navy", lw=2,
+                label=f"F = {m:.2f}·V + {c:.2f}")
+        ax.plot([V_star], [F_star], "go", ms=9, zorder=5,
+                label=f"Consigna: {V_star:.2f} V → {F_star:.2f} kN")
+
+        ax.text(0.56, 0.14,
+                f"m = {m:.3f} kN/V\nc = {c:.3f} kN\n"
+                f"R² = {r2:.5f}\nMSE = {mse:.4f} kN²",
+                transform=ax.transAxes,
+                bbox=dict(boxstyle="round", facecolor="white", alpha=0.85))
+        ax.set_xlabel("Voltaje del sensor [V]")
+        ax.set_ylabel("Empuje real [kN]")
+        ax.set_title("Apartado 2: calibración del motor (regresión lineal)")
+        ax.grid(True, alpha=0.4)
+        ax.legend(loc="upper left")
+
     def dibujo4(imprimir=False):
-        Mc = slider.val
+        Mc = slider_m.val
         t, M, tc = ph.apartado_4_regimen_transonico(Mc, imprimir)
         ax.plot(t, M, label="M(t)")
         ax.axhline(Mc, color="r", ls="--", label=f"M = {Mc:.2f}")
@@ -76,9 +100,9 @@ def crear_interfaz_grafica():
     # ---------- Registro: aquí se añaden los apartados ----------
     apartados = {
         1: dibujo1,
+        2: dibujo2,
         4: dibujo4,
         6: dibujo6,
-        # 2: dibujo2,
     }
 
     # ---------- Widgets ----------
@@ -87,15 +111,21 @@ def crear_interfaz_grafica():
     radio = RadioButtons(ax_radio, etiquetas)
     plt.setp(radio.labels, color=COLOR_TEXTO, fontsize=11)
 
-    slider = Slider(ax_slider, "Mach crítico", 0.8, 2.5, valinit=1.2,
-                    color=COLOR_ACENTO)
-    slider.label.set_color(COLOR_TEXTO)
-    slider.valtext.set_color(COLOR_TEXTO)
+    slider_v = Slider(ax_slider_v, "Voltaje V* [V]", 0.0, 5.0, valinit=4.0,
+                      color=COLOR_ACENTO)
+    slider_v.label.set_color(COLOR_TEXTO)
+    slider_v.valtext.set_color(COLOR_TEXTO)
+
+    slider_m = Slider(ax_slider_m, "Mach crítico", 0.8, 2.5, valinit=1.2,
+                      color=COLOR_ACENTO)
+    slider_m.label.set_color(COLOR_TEXTO)
+    slider_m.valtext.set_color(COLOR_TEXTO)
 
     # ---------- Un único sitio que redibuja ----------
     def mostrar(n, imprimir):
         ax.clear()
-        ax_slider.set_visible(n == 4)      # el slider solo se ve en el 4
+        ax_slider_v.set_visible(n == 2)    # slider voltaje solo en el 2
+        ax_slider_m.set_visible(n == 4)    # slider Mach solo en el 4
         if n in apartados:
             apartados[n](imprimir)
         else:
@@ -103,88 +133,18 @@ def crear_interfaz_grafica():
         fig.canvas.draw_idle()
 
     def actualizar_radio(etiqueta):
-        n = int(etiqueta.split()[-1])      # "Apartado 4" -> 4
-        mostrar(n, imprimir=True)          # al elegir apartado: imprime
+        n = int(etiqueta.split()[-1])
+        mostrar(n, imprimir=True)
 
-    def actualizar_slider(valor):
-        mostrar(4, imprimir=False)         # al arrastrar: no imprime
+    def actualizar_slider_v(valor):
+        mostrar(2, imprimir=False)
+
+    def actualizar_slider_m(valor):
+        mostrar(4, imprimir=False)
 
     radio.on_clicked(actualizar_radio)
-    slider.on_changed(actualizar_slider)
+    slider_v.on_changed(actualizar_slider_v)
+    slider_m.on_changed(actualizar_slider_m)
 
-    actualizar_radio(radio.value_selected)  # dibuja lo que haya en el botón marcado
+    actualizar_radio(radio.value_selected)
     plt.show()
-
-# ============================================================
-#  gui_calibracion.py
-#  Panel matplotlib para el apartado 2 + Slider interactivo.
-# ============================================================
-import numpy as np
-
-import matplotlib.pyplot as plt
-from matplotlib.widgets import Slider
-from mathematics import my_regresion, my_predecirempuje
-
-def dibujar_calibracion(ax, voltaje_sensor, fuerza_real, res):
-    """Dibuja la gráfica estática del ajuste en un Axes dado."""
-    m, c = res["m"], res["c"]
-
-    ax.clear()
-    V_line = np.linspace(voltaje_sensor.min() - 0.2,
-                         voltaje_sensor.max() + 0.2, 200)
-
-    ax.scatter(voltaje_sensor, fuerza_real,
-               color='tab:red', zorder=3, s=60,
-               label='Datos de calibración')
-    ax.plot(V_line, my_predecirempuje(c, m, V_line),
-            'b-', lw=2, label=f'F = {m:.2f}·V + {c:.2f}')
-
-    ax.set_xlabel('Voltaje del sensor [V]')
-    ax.set_ylabel('Empuje real [kN]')
-    ax.set_title('2. Calibración del motor — Regresión lineal')
-    ax.grid(True, alpha=0.3)
-    ax.legend(loc='upper left')
-
-    # Reporte numérico superpuesto (requisito GUI)
-    ax.text(0.55, 0.15,
-            f"m = {m:.3f} kN/V\n"
-            f"c = {c:.3f} kN\n"
-            f"R² = {res['r2']:.5f}\n"
-            f"MSE = {res['mse']:.3f} kN²",
-            transform=ax.transAxes, fontsize=11,
-            bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.85))
-
-    return ax
-
-
-def crear_panel_interactivo(fig, ax_graf, ax_slider,
-                            voltaje_sensor, fuerza_real, res):
-    """
-    Añade un Slider que varía el voltaje de consigna V* y muestra
-    en tiempo real el empuje estimado F* = m·V* + c.
-    """
-    m, c = res["m"], res["c"]
-
-    # Texto dinámico sobre la gráfica
-    txt = ax_graf.text(0.55, 0.55, "", transform=ax_graf.transAxes,
-                       fontsize=11, color='darkgreen',
-                       bbox=dict(boxstyle='round', facecolor='honeydew', alpha=0.9))
-
-    # Slider: voltaje de consigna entre 0 y 5 V
-    slider = Slider(ax_slider, 'V* [V]', 0.0, 5.0,
-                    valinit=res["V_test"], valstep=0.01)
-
-    # Punto móvil sobre la recta de ajuste
-    punto, = ax_graf.plot([res["V_test"]], [res["F_test"]],
-                          'go', ms=10, zorder=5)
-
-    def _update(val):
-        F_est = float(my_predecirempuje(c,m, val))
-        punto.set_data([val], [F_est])
-        txt.set_text(f"V* = {val:.2f} V  →  F* = {F_est:.2f} kN")
-        fig.canvas.draw_idle()
-
-    slider.on_changed(_update)
-    _update(res["V_test"])   # estado inicial
-
-    return slider
