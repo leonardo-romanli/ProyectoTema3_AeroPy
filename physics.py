@@ -70,11 +70,11 @@ def apartado_3_perfil_atmosferico(imprimir=True):
     h_eval = ajustar_a_rango(h_cohete, h_atm)
 
     T_np = np.interp(h_cohete, h_atm, T_atm)
-    T_vd = mt.my_interpolation_vandermonde(h_atm, T_atm, h_eval)
-    T_lg = mt.my_interpolation_lagrange(h_atm, T_atm, h_eval)
+    T_vd = np.asarray(mt.my_interpolation_vandermonde(h_atm, T_atm, h_eval), dtype=float)
+    T_lg = np.asarray(mt.my_interpolation_lagrange(h_atm, T_atm, h_eval), dtype=float)
 
     if imprimir:
-        cond = mt.numero_condicion_vandermonde(h_atm)
+        cond = np.linalg.cond(np.asarray(mt.matriz_vandermonde(h_atm), dtype=float))
         dif_vd_lg = np.max(np.abs(T_vd - T_lg))
         dif_pol_np = np.max(np.abs(T_vd - T_np))
         t_fuera = h_atm[-1] / VELOCIDAD_ASCENSO
@@ -94,11 +94,11 @@ def apartado_3_perfil_atmosferico(imprimir=True):
 
 
 def temperatura_en_instante(t, metodo="Numpy"):
-    h = ajustar_a_rango(altitud_modelo(t), h_atm)
+    h = float(ajustar_a_rango(altitud_modelo(t), h_atm))
     if metodo == "Vandermonde":
-        return float(mt.my_interpolation_vandermonde(h_atm, T_atm, h)[0])
+        return float(mt.my_interpolation_vandermonde(h_atm, T_atm, [h])[0])
     if metodo == "Lagrange":
-        return float(mt.my_interpolation_lagrange(h_atm, T_atm, h)[0])
+        return float(mt.my_interpolation_lagrange(h_atm, T_atm, [h])[0])
     return float(np.interp(h, h_atm, T_atm))
 
 
