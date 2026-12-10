@@ -1,3 +1,5 @@
+from math import prod
+from operator import mul
 import numpy as np
 
 
@@ -103,82 +105,83 @@ def ajuste_lineal(V, F):
     mse = np.mean((F - F_pred) ** 2)
 
     return m, c, r2, mse
-    
-def my_regresion(x, y):
-    n = len(x)
-    if n != len(y):
-        raise ValueError("x e y deben tener la misma longitud")
-    if n < 2:
-        raise ValueError("Se necesitan al menos 2 puntos")
 
-    # ---- Sumas del sistema de ecuaciones normales ----
-    Sx  = sum(x)
-    Sy  = sum(y)
-    Sxx = sum(xi * xi for xi in x)
-    Sxy = sum(xi * yi for xi, yi in zip(x, y))
-
-
-    denom = n * Sxx - Sx * Sx
-    if abs(denom) < 1e-12:
-        raise ValueError("Sistema singular: todos los x son iguales")
-
-    a1 = (n * Sxy - Sx * Sy) / denom       # pendiente
-    a0 = (Sy - a1 * Sx) / n                 # ordenada en el origen
-
-    # ---- Bondad del ajuste ----
-    y_pred = [a0 + a1 * xi for xi in x]
-    y_mean = Sy / n
-    ss_res = sum((yi - pi) ** 2 for yi, pi in zip(y, y_pred))
-    ss_tot = sum((yi - y_mean) ** 2 for yi in y)
-    r2 = 1.0 - ss_res / ss_tot if ss_tot > 0 else 0.0
-    mse = ss_res / n
-    return a0, a1, r2, mse
 
 def predecir_empuje(m, c, V):
     return m * np.asarray(V, dtype=float) + c
 
-def my_predecirempuje(a0, a1, V):
-    """Evalúa F = a0 + a1·V para un valor o lista de voltajes."""
-    if isinstance(V, (list, tuple)):
-        return [a0 + a1 * v for v in V]
-    return a0 + a1 * V
 
 # ==============================================================================
-# 3. INTERPOLACIÓN 1D (APARTADO 3)
+# 3. INTERPOLACIÓN 1D SIN NUMPY NI BUCLES (APARTADO 3)
 # ==============================================================================
 ESCALA = 1000.0  # [m] se trabaja en km para acondicionar Vandermonde
 
 
-def ajustar_a_rango(h, h_nodos):
-    return np.clip(h, np.min(h_nodos), np.max(h_nodos))
+def _a_km(valores):
+    """Convierte una secuencia de alturas [m] a una lista de floats [km]."""
+    return list(map(lambda v: float(v) / ESCALA, valores))
+
+
+def _gauss_sin_numpy(A, b):
+    """Resuelve A x = b por eliminación gaussiana recursiva con pivoteo parcial."""
+    n = len(b)
+    p = max(range(n), key=lambda i: abs(A[i][0]))
+    fila_p, b_p = A[p], b[p]
+    if n == 1:
+        return [b_p / fila_p[0]]
+    resto_A = A[:p] + A[p + 1:]
+    resto_b = b[:p] + b[p + 1:]
+    factores = list(map(lambda fila: fila[0] / fila_p[0], resto_A))
+    sub_A = list(map(
+        lambda fila, f: list(map(lambda a, pa: a - f * pa,
+                                 fila[1:], fila_p[1:])),
+        resto_A, factores,
+    ))
+    sub_b = list(map(lambda bi, f: bi - f * b_p, resto_b, factores))
+    x_resto = _gauss_sin_numpy(sub_A, sub_b)
+    x_0 = (b_p - sum(map(mul, fila_p[1:], x_resto))) / fila_p[0]
+    return [x_0] + x_resto
 
 
 def matriz_vandermonde(x_nodos):
-    x_n = np.asarray(x_nodos, dtype=float) / ESCALA
-    return x_n[:, None] ** np.arange(x_n.size)
-
-
-def numero_condicion_vandermonde(x_nodos):
-    return np.linalg.cond(matriz_vandermonde(x_nodos))
+    """Matriz de Vandermonde V[i][j] = x_i^j (x en km), lista de listas."""
+    x_n = _a_km(x_nodos)
+    potencias = range(len(x_n))
+    return list(map(
+        lambda x: list(map(lambda j: x ** j, potencias)), x_n
+    ))
 
 
 def my_interpolation_vandermonde(x_nodos, y_nodos, x_eval):
-    x_e = np.atleast_1d(np.asarray(x_eval, dtype=float)) / ESCALA
-    potencias = np.arange(np.size(x_nodos))
-    coef = np.linalg.solve(
-        matriz_vandermonde(x_nodos), np.asarray(y_nodos, dtype=float)
+    """Interpolación polinómica por matriz de Vandermonde (sin numpy)."""
+    coef = _gauss_sin_numpy(
+        matriz_vandermonde(x_nodos), list(map(float, y_nodos))
     )
-    return (x_e[:, None] ** potencias) @ coef
+    potencias = range(len(coef))
+
+    def polinomio(x):
+        return sum(map(lambda c, j: c * x ** j, coef, potencias))
+
+    return list(map(polinomio, _a_km(x_eval)))
+
+
+def _base_lagrange(x, i, x_n):
+    """Polinomio base L_i(x) = prod_{j!=i} (x - x_j) / (x_i - x_j)."""
+    otros = x_n[:i] + x_n[i + 1:]
+    return prod(map(lambda x_j: (x - x_j) / (x_n[i] - x_j), otros))
 
 
 def my_interpolation_lagrange(x_nodos, y_nodos, x_eval):
-    x_n = np.asarray(x_nodos, dtype=float) / ESCALA
-    x_e = np.atleast_1d(np.asarray(x_eval, dtype=float)) / ESCALA
-    diagonal = np.eye(x_n.size, dtype=bool)
-    num = np.where(diagonal, 1.0, x_e[:, None, None] - x_n[None, None, :])
-    den = np.where(diagonal, 1.0, x_n[:, None] - x_n[None, :])
-    base = np.prod(num, axis=2) / np.prod(den, axis=1)
-    return base @ np.asarray(y_nodos, dtype=float)
+    """Interpolación de Lagrange (sin numpy): p(x) = sum_i y_i * L_i(x)."""
+    x_n = _a_km(x_nodos)
+    y_n = list(map(float, y_nodos))
+
+    def polinomio(x):
+        return sum(map(
+            lambda i: y_n[i] * _base_lagrange(x, i, x_n), range(len(x_n))
+        ))
+
+    return list(map(polinomio, _a_km(x_eval)))
 
 
 # ==============================================================================
@@ -245,32 +248,18 @@ def raiz_cambio_signo(x, f):
 # 5. DERIVACIÓN NUMÉRICA: 3 PUNTOS (ADELANTADA, CENTRADA, RETRASADA) Y NUMPY
 # ==============================================================================
 def my_derivada_3_puntos(x, y):
-    """
-    Calcula dy/dx de segundo orden en toda la malla uniforme sin bucles:
-    - Borde inicial (i = 0): diferencias finitas adelantadas de 3 puntos.
-    - Interior (1 <= i <= N-2): diferencias finitas centradas de 2º orden.
-    - Borde final (i = N-1): diferencias finitas retrasadas de 3 puntos.
-    """
     x = np.asarray(x, dtype=float)
     y = np.asarray(y, dtype=float)
     dt = float(x[1] - x[0])
 
     dy = np.empty_like(y)
-
-    # Adelantada de 3 puntos en t_0: (-3*y_0 + 4*y_1 - y_2) / (2*dt)
     dy[0] = (-3.0 * y[0] + 4.0 * y[1] - y[2]) / (2.0 * dt)
-
-    # Centrada de 2º orden en el interior: (y_{i+1} - y_{i-1}) / (2*dt)
     dy[1:-1] = (y[2:] - y[:-2]) / (2.0 * dt)
-
-    # Retrasada de 3 puntos en t_{N-1}: (3*y_{N-1} - 4*y_{N-2} + y_{N-3}) / (2*dt)
     dy[-1] = (3.0 * y[-1] - 4.0 * y[-2] + y[-3]) / (2.0 * dt)
-
     return dy
 
 
 def derivada_numpy(x, y):
-    """Derivada numérica nativa de NumPy de segundo orden."""
     return np.gradient(np.asarray(y, dtype=float), np.asarray(x, dtype=float))
 
 
