@@ -54,13 +54,20 @@ def apartado_2_calibracion_motor(V_test=4.0, imprimir=True):
     return V_sensor, F_real, m, c, r2, mse, F_test
 
 
+# ==============================================================================
+# APARTADO 3: PERFIL ATMOSFÉRICO (INTERPOLACIÓN 1D: VANDERMONDE, LAGRANGE Y NUMPY)
+# ==============================================================================
 def altitud_modelo(t):
     return VELOCIDAD_ASCENSO * np.asarray(t)
 
 
+def ajustar_a_rango(h, h_nodos):
+    return np.clip(h, np.min(h_nodos), np.max(h_nodos))
+
+
 def apartado_3_perfil_atmosferico(imprimir=True):
     h_cohete = altitud_modelo(t_vuelo)
-    h_eval = mt.ajustar_a_rango(h_cohete, h_atm)
+    h_eval = ajustar_a_rango(h_cohete, h_atm)
 
     T_np = np.interp(h_cohete, h_atm, T_atm)
     T_vd = mt.my_interpolation_vandermonde(h_atm, T_atm, h_eval)
@@ -70,16 +77,24 @@ def apartado_3_perfil_atmosferico(imprimir=True):
         cond = mt.numero_condicion_vandermonde(h_atm)
         dif_vd_lg = np.max(np.abs(T_vd - T_lg))
         dif_pol_np = np.max(np.abs(T_vd - T_np))
+        t_fuera = h_atm[-1] / VELOCIDAD_ASCENSO
         print("--- APARTADO 3: PERFIL ATMOSFÉRICO (INTERPOLACIÓN 1D) ---")
         print(f"T(0) = {T_np[0]:.2f} K -> T(final) = {T_np[-1]:.2f} K (meseta isoterma a 12 km)")
-        print(f"Polinomio grado {h_atm.size - 1}: cond(V) = {cond:.2e} | Máx |Vd - Lg| = {dif_vd_lg:.2e} K")
-        print(f"Desviación máx respecto a np.interp = {dif_pol_np:.2f} K (fenómeno de Runge).")
+        print(
+            f"Polinomio grado {h_atm.size - 1}: cond(V) = {cond:.2e} | "
+            f"Máx |Vd - Lg| = {dif_vd_lg:.2e} K | Máx |Pol - np.interp| = {dif_pol_np:.2f} K (Runge)."
+        )
+        if np.any(h_cohete > h_atm[-1]):
+            print(
+                f"Aviso: desde t = {t_fuera:.1f} s el cohete supera la tabla ISA "
+                f"({h_atm[-1]:.0f} m); se mantiene T = 216.65 K constante."
+            )
 
     return t_vuelo, h_cohete, {"Numpy": T_np, "Vandermonde": T_vd, "Lagrange": T_lg}
 
 
 def temperatura_en_instante(t, metodo="Numpy"):
-    h = mt.ajustar_a_rango(altitud_modelo(t), h_atm)
+    h = ajustar_a_rango(altitud_modelo(t), h_atm)
     if metodo == "Vandermonde":
         return float(mt.my_interpolation_vandermonde(h_atm, T_atm, h)[0])
     if metodo == "Lagrange":
