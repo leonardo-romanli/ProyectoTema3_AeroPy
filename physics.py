@@ -20,8 +20,8 @@ matriz_estatica = np.array([
 vector_cargas = np.array([25000.0, 1500.0, -800.0])  # [N, Nm, Nm]
 apoyos = np.array(["Apoyo 1", "Apoyo 2", "Apoyo 3"])
 
-V_sensor = np.array([0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0])      # [V]
-F_real = np.array([2.4, 5.1, 7.6, 9.9, 12.6, 15.0, 17.4, 20.1, 22.5, 25.1])  # [kN]
+V_sensor = np.array([0.0, 1.25, 2.45, 3.80, 5.10])          # [V]
+F_real   = np.array([0.0, 15.2, 31.0, 48.5, 65.3])          # [kN]
 
 
 def apartado_1_balance_masas(imprimir=True):
